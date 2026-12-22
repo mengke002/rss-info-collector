@@ -20,9 +20,9 @@ jobs:
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_NAME: ${{ secrets.DB_NAME }}
       DB_SSL_MODE: ${{ secrets.DB_SSL_MODE }}
-      # --- LLM密钥 (虽然此任务不需要LLM，但保持环境一致性) ---
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
+      # --- LLM 多供应商配置 (保持环境一致性) ---
+      LLM_PROVIDERS_JSON: ${{ secrets.LLM_PROVIDERS_JSON }}
+      LLM_DEFAULT_PROVIDER: ${{ vars.LLM_DEFAULT_PROVIDER || secrets.LLM_DEFAULT_PROVIDER }}
       # --- Notion集成配置 ---
       NOTION_INTEGRATION_TOKEN: ${{ secrets.NOTION_INTEGRATION_TOKEN }}
       NOTION_PARENT_PAGE_ID: ${{ secrets.NOTION_PARENT_PAGE_ID }}
