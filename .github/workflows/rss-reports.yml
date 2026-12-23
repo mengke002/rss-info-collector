@@ -1,41 +1,42 @@
-name: RSS Reports Task
+name: 报告生成-RSS多维情报报告
 
 on:
   schedule:
-    # 每天UTC时间1点、6点和13点生成科技新闻报告（对应北京时间9点、14点和21点）
+    # 每日北京时间 09:00、14:00、21:00 生成科技新闻日报（UTC: 01:00、06:00、13:00）
     - cron: '0 1,6,13 * * *'
-    # 每天UTC时间1点生成产品发现报告（对应北京时间9点）
+    # 每日北京时间 09:00 生成产品发现日报（UTC: 01:00）
     - cron: '0 1 * * *'
-    # 每周一UTC时间2点生成产品发现周报（对应北京时间10点）
+    # 每周一北京时间 10:00 生成产品发现周报（UTC: 02:00）
     - cron: '0 2 * * 1'
-    # 每天UTC时间1点和13点生成社区报告（对应北京时间9点和21点）
+    # 每日北京时间 09:00、21:00 生成社区情报报告（UTC: 01:00、13:00）
     - cron: '0 1,13 * * *'
   workflow_dispatch:
     inputs:
       task:
-        description: '要手动执行的任务'
+        description: '要手动生成的报告类型'
         required: true
         default: 'tech_news_report'
         type: choice
         options:
-        - tech_news_report
-        - product_report_daily
-        - product_report_weekly
-        - community_report
+          - tech_news_report
+          - product_report_daily
+          - product_report_weekly
+          - community_report
 
 jobs:
   tech_news_report:
+    name: 生成科技新闻日报
     runs-on: ubuntu-latest
     if: github.event.schedule == '0 1,6,13 * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.task == 'tech_news_report')
     env:
-      # --- 数据库密钥 ---
+      # 数据库配置
       DB_HOST: ${{ secrets.DB_HOST }}
       DB_PORT: ${{ secrets.DB_PORT }}
       DB_USER: ${{ secrets.DB_USER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_NAME: ${{ secrets.DB_NAME }}
       DB_SSL_MODE: ${{ secrets.DB_SSL_MODE }}
-      # --- LLM 多供应商配置（支持 Variables 或 Secrets） ---
+      # LLM 多供应商配置（支持 Variables 或 Secrets）
       LLM_PROVIDERS_JSON: ${{ secrets.LLM_PROVIDERS_JSON }}
       LLM_DEFAULT_PROVIDER: ${{ vars.LLM_DEFAULT_PROVIDER || secrets.LLM_DEFAULT_PROVIDER }}
       LLM_FAST_MODELS: ${{ vars.LLM_FAST_MODELS || secrets.LLM_FAST_MODELS }}
@@ -44,48 +45,48 @@ jobs:
       LLM_LOG_REPORT_PREVIEW: ${{ vars.LLM_LOG_REPORT_PREVIEW || secrets.LLM_LOG_REPORT_PREVIEW }}
       LLM_MAX_CONTENT_LENGTH: ${{ vars.LLM_MAX_CONTENT_LENGTH || secrets.LLM_MAX_CONTENT_LENGTH }}
       LLM_REQUEST_TIMEOUT: ${{ vars.LLM_REQUEST_TIMEOUT || secrets.LLM_REQUEST_TIMEOUT || '240' }}
-      # --- 并行化配置 (可选) ---
+      # 并发与 Notion 配置（可选）
       EXECUTOR_MAX_WORKERS: ${{ secrets.EXECUTOR_MAX_WORKERS }}
-      # --- Notion集成配置 (可选) ---
       NOTION_INTEGRATION_TOKEN: ${{ secrets.NOTION_INTEGRATION_TOKEN }}
       NOTION_PARENT_PAGE_ID: ${{ secrets.NOTION_PARENT_PAGE_ID }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.12'
-        
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        
-    - name: Generate tech news report
-      run: python main.py --task tech_news_report --hours-back 24
-      
-    - name: Upload report artifacts
-      uses: actions/upload-artifact@v4
-      if: always()
-      with:
-        name: tech-news-reports
-        path: reports/tech_news_report_*.md
-        retention-days: 30
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python 3.12 环境
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 生成科技新闻日报
+        run: python main.py --task tech_news_report --hours-back 24
+
+      - name: 上传报告产物
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tech-news-reports
+          path: reports/tech_news_report_*.md
+          retention-days: 30
 
   product_discovery_report:
+    name: 生成产品发现日报
     runs-on: ubuntu-latest
     if: (github.event.schedule == '0 1 * * *' && github.event.schedule != '0 2 * * 1') || (github.event_name == 'workflow_dispatch' && github.event.inputs.task == 'product_report_daily')
     env:
-      # --- 数据库密钥 ---
+      # 数据库配置
       DB_HOST: ${{ secrets.DB_HOST }}
       DB_PORT: ${{ secrets.DB_PORT }}
       DB_USER: ${{ secrets.DB_USER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_NAME: ${{ secrets.DB_NAME }}
       DB_SSL_MODE: ${{ secrets.DB_SSL_MODE }}
-      # --- LLM 多供应商配置（支持 Variables 或 Secrets） ---
+      # LLM 多供应商配置（支持 Variables 或 Secrets）
       LLM_PROVIDERS_JSON: ${{ secrets.LLM_PROVIDERS_JSON }}
       LLM_DEFAULT_PROVIDER: ${{ vars.LLM_DEFAULT_PROVIDER || secrets.LLM_DEFAULT_PROVIDER }}
       LLM_FAST_MODELS: ${{ vars.LLM_FAST_MODELS || secrets.LLM_FAST_MODELS }}
@@ -94,48 +95,48 @@ jobs:
       LLM_LOG_REPORT_PREVIEW: ${{ vars.LLM_LOG_REPORT_PREVIEW || secrets.LLM_LOG_REPORT_PREVIEW }}
       LLM_MAX_CONTENT_LENGTH: ${{ vars.LLM_MAX_CONTENT_LENGTH || secrets.LLM_MAX_CONTENT_LENGTH }}
       LLM_REQUEST_TIMEOUT: ${{ vars.LLM_REQUEST_TIMEOUT || secrets.LLM_REQUEST_TIMEOUT || '240' }}
-      # --- 并行化配置 (可选) ---
+      # 并发与 Notion 配置（可选）
       EXECUTOR_MAX_WORKERS: ${{ secrets.EXECUTOR_MAX_WORKERS }}
-      # --- Notion集成配置 (可选) ---
       NOTION_INTEGRATION_TOKEN: ${{ secrets.NOTION_INTEGRATION_TOKEN }}
       NOTION_PARENT_PAGE_ID: ${{ secrets.NOTION_PARENT_PAGE_ID }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.12'
-        
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        
-    - name: Generate product discovery report (Daily)
-      run: python main.py --task report --report-period daily
-      
-    - name: Upload product discovery reports
-      uses: actions/upload-artifact@v4
-      if: always()
-      with:
-        name: product-discovery-reports-daily
-        path: reports/product_discovery_daily_*.md
-        retention-days: 30
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python 3.12 环境
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 生成产品发现日报
+        run: python main.py --task report --report-period daily
+
+      - name: 上传报告产物
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-discovery-reports-daily
+          path: reports/product_discovery_daily_*.md
+          retention-days: 30
 
   product_discovery_report_weekly:
+    name: 生成产品发现周报
     runs-on: ubuntu-latest
     if: github.event.schedule == '0 2 * * 1' || (github.event_name == 'workflow_dispatch' && github.event.inputs.task == 'product_report_weekly')
     env:
-      # --- 数据库密钥 ---
+      # 数据库配置
       DB_HOST: ${{ secrets.DB_HOST }}
       DB_PORT: ${{ secrets.DB_PORT }}
       DB_USER: ${{ secrets.DB_USER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_NAME: ${{ secrets.DB_NAME }}
       DB_SSL_MODE: ${{ secrets.DB_SSL_MODE }}
-      # --- LLM 多供应商配置（支持 Variables 或 Secrets） ---
+      # LLM 多供应商配置（支持 Variables 或 Secrets）
       LLM_PROVIDERS_JSON: ${{ secrets.LLM_PROVIDERS_JSON }}
       LLM_DEFAULT_PROVIDER: ${{ vars.LLM_DEFAULT_PROVIDER || secrets.LLM_DEFAULT_PROVIDER }}
       LLM_FAST_MODELS: ${{ vars.LLM_FAST_MODELS || secrets.LLM_FAST_MODELS }}
@@ -144,48 +145,48 @@ jobs:
       LLM_LOG_REPORT_PREVIEW: ${{ vars.LLM_LOG_REPORT_PREVIEW || secrets.LLM_LOG_REPORT_PREVIEW }}
       LLM_MAX_CONTENT_LENGTH: ${{ vars.LLM_MAX_CONTENT_LENGTH || secrets.LLM_MAX_CONTENT_LENGTH }}
       LLM_REQUEST_TIMEOUT: ${{ vars.LLM_REQUEST_TIMEOUT || secrets.LLM_REQUEST_TIMEOUT || '240' }}
-      # --- 并行化配置 (可选) ---
+      # 并发与 Notion 配置（可选）
       EXECUTOR_MAX_WORKERS: ${{ secrets.EXECUTOR_MAX_WORKERS }}
-      # --- Notion集成配置 (可选) ---
       NOTION_INTEGRATION_TOKEN: ${{ secrets.NOTION_INTEGRATION_TOKEN }}
       NOTION_PARENT_PAGE_ID: ${{ secrets.NOTION_PARENT_PAGE_ID }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.12'
-        
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        
-    - name: Generate product discovery report (Weekly)
-      run: python main.py --task report --report-period weekly
+      - name: 检出代码
+        uses: actions/checkout@v4
 
-    - name: Upload product discovery reports
-      uses: actions/upload-artifact@v4
-      if: always()
-      with:
-        name: product-discovery-reports-weekly
-        path: reports/product_discovery_weekly_*.md
-        retention-days: 30
+      - name: 设置 Python 3.12 环境
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 生成产品发现周报
+        run: python main.py --task report --report-period weekly
+
+      - name: 上传报告产物
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-discovery-reports-weekly
+          path: reports/product_discovery_weekly_*.md
+          retention-days: 30
 
   community_report:
+    name: 生成社区情报报告
     runs-on: ubuntu-latest
     if: github.event.schedule == '0 1,13 * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.task == 'community_report')
     env:
-      # --- 数据库密钥 ---
+      # 数据库配置
       DB_HOST: ${{ secrets.DB_HOST }}
       DB_PORT: ${{ secrets.DB_PORT }}
       DB_USER: ${{ secrets.DB_USER }}
       DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_NAME: ${{ secrets.DB_NAME }}
       DB_SSL_MODE: ${{ secrets.DB_SSL_MODE }}
-      # --- LLM 多供应商配置（支持 Variables 或 Secrets） ---
+      # LLM 多供应商配置（支持 Variables 或 Secrets）
       LLM_PROVIDERS_JSON: ${{ secrets.LLM_PROVIDERS_JSON }}
       LLM_DEFAULT_PROVIDER: ${{ vars.LLM_DEFAULT_PROVIDER || secrets.LLM_DEFAULT_PROVIDER }}
       LLM_FAST_MODELS: ${{ vars.LLM_FAST_MODELS || secrets.LLM_FAST_MODELS }}
@@ -194,27 +195,26 @@ jobs:
       LLM_LOG_REPORT_PREVIEW: ${{ vars.LLM_LOG_REPORT_PREVIEW || secrets.LLM_LOG_REPORT_PREVIEW }}
       LLM_MAX_CONTENT_LENGTH: ${{ vars.LLM_MAX_CONTENT_LENGTH || secrets.LLM_MAX_CONTENT_LENGTH }}
       LLM_REQUEST_TIMEOUT: ${{ vars.LLM_REQUEST_TIMEOUT || secrets.LLM_REQUEST_TIMEOUT || '240' }}
-      # --- 并行化配置 (可选) ---
+      # 并发与 Notion 配置（可选）
       EXECUTOR_MAX_WORKERS: ${{ secrets.EXECUTOR_MAX_WORKERS }}
-      # --- Notion集成配置 (可选) ---
       NOTION_INTEGRATION_TOKEN: ${{ secrets.NOTION_INTEGRATION_TOKEN }}
       NOTION_PARENT_PAGE_ID: ${{ secrets.NOTION_PARENT_PAGE_ID }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.12'
-        
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        
-    - name: Run community analysis and generate report
-      run: python main.py --task community_full --custom-filter
-      
-    - name: Upload community report artifacts
-      run: echo "Community report generated and saved to database."
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python 3.12 环境
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 执行社区分析并生成报告
+        run: python main.py --task community_full --custom-filter
+
+      - name: 输出完成提示
+        run: echo "社区情报报告已生成并保存至数据库。"

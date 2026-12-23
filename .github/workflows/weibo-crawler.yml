@@ -1,26 +1,26 @@
-name: Weibo RSS Crawler (DISABLED)
+name: 数据采集-微博RSS抓取（已停用定时）
 
 on:
+  # 定时调度已停用，如需恢复请取消下方注释：
   # schedule:
-  #   # 北京时间 8:00、11:00、14:00、17:00、20:00、23:00 每3小时执行一次
-  #   # UTC 时间 0:00、3:00、6:00、9:00、12:00、15:00 (北京时间 = UTC + 8)
-  #   - cron: '0 0,3,6,9,12,15 * * *'  # 每3小时整点
-  workflow_dispatch:  # 支持手动触发
+  #   # 北京时间 08:00、11:00、14:00、17:00、20:00、23:00 每 3 小时执行一次（UTC: 0,3,6,9,12,15）
+  #   - cron: '0 0,3,6,9,12,15 * * *'
+  workflow_dispatch:
 
 jobs:
   crawl-weibo:
+    name: 抓取微博RSS动态
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
+      - name: 检出代码
         uses: actions/checkout@v3
 
-      - name: Set up Python
+      - name: 设置 Python 3.12 环境
         uses: actions/setup-python@v4
         with:
           python-version: '3.12'
 
-      - name: Cache pip dependencies
+      - name: 缓存 pip 依赖
         uses: actions/cache@v3
         with:
           path: ~/.cache/pip
@@ -28,12 +28,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pip-
 
-      - name: Install dependencies
+      - name: 安装依赖
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Weibo crawler
+      - name: 执行微博 RSS 采集任务
         run: |
           echo "========================================="
           echo "开始执行微博RSS爬取任务"
@@ -47,13 +47,13 @@ jobs:
           DB_USER: ${{ secrets.DB_USER }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
           DB_NAME: ${{ secrets.DB_NAME }}
-          # 微博配置
+          # 微博采集配置
           WEIBO_USER_IDS: ${{ secrets.WEIBO_USER_IDS }}
           RSSHUB_PREFIXES: ${{ secrets.RSSHUB_PREFIXES }}
           # 时区配置
           TZ: Asia/Shanghai
 
-      - name: Display crawl results
+      - name: 输出采集日志摘要
         if: always()
         run: |
           echo "========================================="

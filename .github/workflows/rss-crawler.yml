@@ -1,30 +1,31 @@
-name: RSS Crawler & Analyzer Task
+name: 数据采集-RSS抓取与内容分析
 
 on:
   schedule:
-    # 每30分钟运行一次采集任务
+    # 每 30 分钟执行一次 RSS 采集与后续分析任务
     - cron: '*/30 * * * *'
-    # 每天UTC时间0点运行维护任务
+    # 每日北京时间 08:00 执行数据清理与统计维护任务（UTC: 00:00）
     - cron: '0 0 * * *'
   workflow_dispatch:
     inputs:
       task:
-        description: '要手动执行的任务'
+        description: '要手动执行的任务类型'
         required: true
         default: 'crawl'
         type: choice
         options:
-        - crawl
-        - analyze
-        - cleanup
-        - stats
+          - crawl
+          - analyze
+          - cleanup
+          - stats
 
 jobs:
   crawl:
+    name: 数据采集-抓取RSS源
     runs-on: ubuntu-latest
     if: github.event.schedule == '*/30 * * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.task == 'crawl')
     env:
-      # --- 数据库密钥 ---
+      # 数据库配置
       DB_HOST: ${{ secrets.DB_HOST }}
       DB_PORT: ${{ secrets.DB_PORT }}
       DB_USER: ${{ secrets.DB_USER }}
@@ -32,36 +33,36 @@ jobs:
       DB_NAME: ${{ secrets.DB_NAME }}
       DB_SSL_MODE: ${{ secrets.DB_SSL_MODE }}
       DB_SKIP_TABLE_CHECK: ${{ secrets.DB_SKIP_TABLE_CHECK }}
-      # --- RSSHub Hosts ---
+      # RSSHub 与并发配置（可选）
       RSSHUB_HOSTS: ${{ secrets.RSSHUB_HOSTS }}
-      # --- 并行化配置 (可选) ---
       EXECUTOR_MAX_WORKERS: ${{ secrets.EXECUTOR_MAX_WORKERS }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.12'
-        
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        
-    - name: Install Playwright browsers
-      run: playwright install --with-deps chromium
-        
-    - name: Run crawler
-      run: python main.py --task crawl
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python 3.12 环境
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 安装 Playwright 浏览器内核
+        run: playwright install --with-deps chromium
+
+      - name: 执行 RSS 抓取任务
+        run: python main.py --task crawl
 
   analyze:
+    name: 数据分析-LLM批量解析
     runs-on: ubuntu-latest
     needs: crawl
     if: always() && needs.crawl.result == 'success'
     env:
-      # --- 数据库密钥 ---
+      # 数据库配置
       DB_HOST: ${{ secrets.DB_HOST }}
       DB_PORT: ${{ secrets.DB_PORT }}
       DB_USER: ${{ secrets.DB_USER }}
@@ -69,37 +70,38 @@ jobs:
       DB_NAME: ${{ secrets.DB_NAME }}
       DB_SSL_MODE: ${{ secrets.DB_SSL_MODE }}
       DB_SKIP_TABLE_CHECK: ${{ secrets.DB_SKIP_TABLE_CHECK }}
-      # --- LLM 多供应商配置（支持 Variables 或 Secrets） ---
+      # LLM 多供应商配置（支持 Variables 或 Secrets）
       LLM_PROVIDERS_JSON: ${{ secrets.LLM_PROVIDERS_JSON }}
       LLM_DEFAULT_PROVIDER: ${{ vars.LLM_DEFAULT_PROVIDER || secrets.LLM_DEFAULT_PROVIDER }}
       LLM_FAST_MODELS: ${{ vars.LLM_FAST_MODELS || secrets.LLM_FAST_MODELS }}
       LLM_SMART_MODELS: ${{ vars.LLM_SMART_MODELS || secrets.LLM_SMART_MODELS }}
       LLM_MAX_CONTENT_LENGTH: ${{ vars.LLM_MAX_CONTENT_LENGTH || secrets.LLM_MAX_CONTENT_LENGTH }}
       LLM_REQUEST_TIMEOUT: ${{ vars.LLM_REQUEST_TIMEOUT || secrets.LLM_REQUEST_TIMEOUT || '240' }}
-      # --- 并行化配置 (可选) ---
+      # 并发配置（可选）
       EXECUTOR_MAX_WORKERS: ${{ secrets.EXECUTOR_MAX_WORKERS }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.12'
-        
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        
-    - name: Run analyzer
-      run: python main.py --task analyze --batch-size 1000
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python 3.12 环境
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 执行内容批量分析任务
+        run: python main.py --task analyze --batch-size 1000
 
   cleanup:
+    name: 数据维护-清理过期数据
     runs-on: ubuntu-latest
     if: github.event.schedule == '0 0 * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.task == 'cleanup')
     env:
-      # --- 数据库密钥 ---
+      # 数据库配置
       DB_HOST: ${{ secrets.DB_HOST }}
       DB_PORT: ${{ secrets.DB_PORT }}
       DB_USER: ${{ secrets.DB_USER }}
@@ -108,27 +110,28 @@ jobs:
       DB_SSL_MODE: ${{ secrets.DB_SSL_MODE }}
       DB_SKIP_TABLE_CHECK: ${{ secrets.DB_SKIP_TABLE_CHECK }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.12'
-        
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        
-    - name: Run cleanup
-      run: python main.py --task cleanup
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python 3.12 环境
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 执行数据清理任务
+        run: python main.py --task cleanup
 
   stats:
+    name: 数据维护-统计数据库状态
     runs-on: ubuntu-latest
     if: github.event.schedule == '0 0 * * *' || (github.event_name == 'workflow_dispatch' && github.event.inputs.task == 'stats')
     env:
-      # --- 数据库密钥 ---
+      # 数据库配置
       DB_HOST: ${{ secrets.DB_HOST }}
       DB_PORT: ${{ secrets.DB_PORT }}
       DB_USER: ${{ secrets.DB_USER }}
@@ -137,18 +140,18 @@ jobs:
       DB_SSL_MODE: ${{ secrets.DB_SSL_MODE }}
       DB_SKIP_TABLE_CHECK: ${{ secrets.DB_SKIP_TABLE_CHECK }}
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.12'
-        
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        
-    - name: Get stats
-      run: python main.py --task stats
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Python 3.12 环境
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 获取数据库统计信息
+        run: python main.py --task stats

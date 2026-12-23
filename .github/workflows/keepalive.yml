@@ -1,49 +1,49 @@
-name: Keepalive Workflow
+name: 系统维护-仓库定时保活
 
 on:
   schedule:
-    # 每月1号 0:00 运行一次 (足以维持 Action 活跃)
+    # 每月 1 日 UTC 00:00（北京时间 08:00）运行一次，防止 GitHub Actions 定时任务因仓库不活跃被暂停
     - cron: '0 0 1 * *'
-  workflow_dispatch: # 允许手动触发测试
+  workflow_dispatch:
 
 jobs:
   keepalive:
+    name: 更新仓库保活标记
     runs-on: ubuntu-latest
-    # 必须设置权限，否则会报之前你遇到的 "Repository access blocked"
+    # 必须授予 contents: write 权限以提交保活更新
     permissions:
       contents: write
 
     steps:
-      - name: Checkout Code
+      - name: 检出代码
         uses: actions/checkout@v4
 
-      - name: Update README Hidden Comment
+      - name: 更新 README 保活注释
         run: |
-          # 配置 Git 信息
+          # 配置 Git 提交信息
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
 
           # 确保 README.md 存在
           touch README.md
 
-          # 定义隐藏标记和当前时间
+          # 定义隐藏标记与当前时间戳
           START_TAG="<!-- KEEPALIVE_START -->"
           END_TAG="<!-- KEEPALIVE_END -->"
           TIMESTAMP="Last updated: $(date)"
 
-          # 逻辑：如果 README 中没有标记，则追加；如果有，则替换中间的内容
+          # 若不存在标记则追加；若已存在则替换标记间内容
           if ! grep -q "$START_TAG" README.md; then
             echo -e "\n$START_TAG\n$TIMESTAMP\n$END_TAG" >> README.md
           else
-            # 使用 Perl 替换标记之间的内容（比 sed 处理多行更稳健）
             perl -i -0777 -pe "s/$START_TAG.*?$END_TAG/$START_TAG\n$TIMESTAMP\n$END_TAG/s" README.md
           fi
 
-          # 检查是否有变动，有变动则提交
+          # 仅在有改动时提交并推送
           git add README.md
           if ! git diff --cached --quiet; then
             git commit -m "chore: keepalive [skip ci]"
             git push
           else
-            echo "No changes to commit"
+            echo "无变更，跳过提交"
           fi
